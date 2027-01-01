@@ -255,6 +255,8 @@ if (typeof document !== "undefined") {
     if (segs.length === 1) avisos.push("Do jeito que está, sai 1 parte só — diminua o tamanho/duração ou aumente o nº de partes.");
     if (plano.limiteBytes && maior > plano.limiteBytes)
       avisos.push("Alguma parte pode passar do limite na estimativa; se passar de verdade, ela é dividida de novo automaticamente.");
+    if (maior > 900 * MB)
+      avisos.push("Alguma parte vai passar de ~900 MB e pode estourar a memória da aba ao ficar pronta. Aumente o nº de partes ou use o limite de tamanho (ex.: 500 MB).");
     if (els.formato.value === "webm")
       avisos.push("WEBM recodifica sempre e é o formato mais lento aqui. Para dividir rápido, prefira MP4 ou MKV.");
     els.avisoPlano.hidden = !avisos.length;
@@ -330,7 +332,7 @@ if (typeof document !== "undefined") {
 
     const avisos = [];
     if (arquivo.size > 2 * 1024 * MB)
-      avisos.push("Vídeo acima de 2 GB: o navegador pode ficar sem memória no meio. Use um computador, o modo rápido e baixe as partes uma por uma (sem ZIP).");
+      avisos.push("Vídeo acima de 2 GB: ele vai ser lido em pedaços emendados, sem copiar pra memória. Mesmo assim, use um computador, o modo rápido, partes de até ~500 MB e baixe uma por uma (sem ZIP) — cada parte pronta ocupa memória da aba.");
     else if (arquivo.size > 900 * MB)
       avisos.push("Vídeo grande: prefira um computador e baixe as partes uma por uma; o ZIP de tudo junto consome muita memória.");
     els.avisoArquivo.hidden = !avisos.length;
@@ -410,6 +412,18 @@ if (typeof document !== "undefined") {
     return ffmpeg;
   }
 
+  function tamanhoPedaco() {
+    // ?pedacoKB=300 força pedaços pequenos (usado nos testes automatizados)
+    try {
+      const kb = parseInt(new URLSearchParams(location.search).get("pedacoKB"), 10);
+      if (kb >= 64) return kb * 1024;
+    } catch (e) { /* sem URLSearchParams, segue o padrão */ }
+    return 512 * MB;
+  }
+  function opcoesEntrada(entrada) {
+    return entrada.startsWith("concat:") ? ["-protocol_whitelist", "concat,file"] : [];
+  }
+
   /* Monta o arquivo original sem copiar pra memória (WORKERFS).
      Se não der, copia do jeito comum. Retorna o caminho de entrada. */
   async function prepararEntrada(ffmpeg, arquivo) {
@@ -425,8 +439,24 @@ if (typeof document !== "undefined") {
     // falhar com "FS error" porque a pasta virtual continua existindo.
     const ponto = "/entrada-" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
     try {
-      await ffmpeg.mount("WORKERFS", { files: [arquivo] }, ponto);
-      const caminho = ponto + "/" + arquivo.name;
+      // O sistema de arquivos do ffmpeg.wasm (32 bits) não abre arquivo
+      // acima de ~2 GB. Para vídeo grande, fatiamos o arquivo em pedaços
+      // de bytes e o ffmpeg lê os pedaços emendados (protocolo concat)
+      // como se fosse o arquivo inteiro — sem copiar nada pra memória.
+      const pedacoBytes = tamanhoPedaco();
+      let arquivos = [arquivo];
+      if (arquivo.size > pedacoBytes) {
+        arquivos = [];
+        for (let ini = 0, i = 0; ini < arquivo.size; ini += pedacoBytes, i++) {
+          const fatia = arquivo.slice(ini, Math.min(arquivo.size, ini + pedacoBytes));
+          arquivos.push(new File([fatia], "pedaco-" + i + ".bin"));
+        }
+        log(`Vídeo de ${fmtBytes(arquivo.size)}: lendo em ${arquivos.length} pedaços emendados.`);
+      }
+      await ffmpeg.mount("WORKERFS", { files: arquivos }, ponto);
+      const caminho = arquivos.length > 1
+        ? "concat:" + arquivos.map((a) => ponto + "/" + a.name).join("|")
+        : ponto + "/" + arquivo.name;
       estado.montado = { arquivo, caminho, ponto };
       return caminho;
     } catch (e) {
@@ -456,7 +486,7 @@ if (typeof document !== "undefined") {
     const ffmpeg = await garantirFfmpeg();
     const entrada = await prepararEntrada(ffmpeg, arquivo);
     estado.sondando = [];
-    await ffmpeg.exec(["-i", entrada]); // sem saída: só imprime as informações no log
+    await ffmpeg.exec([...opcoesEntrada(entrada), "-i", entrada]); // sem saída: só imprime as informações no log
     const texto = estado.sondando.join("\n");
     estado.sondando = null;
     const mDur = texto.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
@@ -473,7 +503,8 @@ if (typeof document !== "undefined") {
     const ext = saida.split(".").pop();
     const preciso = forcarPreciso || corteEscolhido() === "preciso" || ext === "webm";
     const semAudio = els.audio.value === "remover";
-    const args = ["-ss", seg.inicio.toFixed(3), "-i", entrada, "-t", seg.duracao.toFixed(3)];
+    const args = [...opcoesEntrada(entrada),
+      "-ss", seg.inicio.toFixed(3), "-i", entrada, "-t", seg.duracao.toFixed(3)];
 
     if (!preciso) {
       args.push("-map", "0:v:0");

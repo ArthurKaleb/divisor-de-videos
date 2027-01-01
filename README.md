@@ -33,7 +33,7 @@ Tudo roda na sua aba, com [ffmpeg.wasm](https://ffmpegwasm.netlify.app/). O víd
 
 ## Limitações honestas
 
-- Vídeos muito grandes (acima de ~2 GB) podem estourar a memória da aba. Use um computador, o modo rápido e baixe as partes uma por uma.
+- Vídeo acima de ~2 GB: o motor na aba é de 32 bits e não abre arquivo desse tamanho de uma vez, então a página fatia o arquivo em pedaços de bytes de 512 MB e o ffmpeg lê os pedaços emendados (protocolo `concat`) como o arquivo inteiro, sem copiar pra memória. Mesmo assim, use um computador, o modo rápido, partes de até ~500 MB e baixe uma por uma — cada parte pronta ocupa memória da aba.
 - O ZIP de tudo junto duplica o tamanho em memória; acima de ~800 MB a página avisa e recomenda baixar parte por parte.
 - No modo rápido, os tempos de corte podem variar um pouco (quadro-chave mais próximo). Para tempo exato, use o modo preciso.
 - WEBM sempre recodifica e é lento. Para dividir rápido, prefira MP4 ou MKV.
