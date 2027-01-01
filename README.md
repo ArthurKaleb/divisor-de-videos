@@ -48,7 +48,10 @@ python3 -m http.server 8000
 # abra http://localhost:8000
 ```
 
-Estrutura: `index.html` (página), `estilo.css` (visual), `app.js` (toda a lógica).
+Estrutura: `index.html` (página), `estilo.css` (visual), `app.js` (toda a lógica) e
+`ffmpeg.js` + `814.ffmpeg.js` (o `@ffmpeg/ffmpeg` 0.12.10, MIT, hospedado no próprio
+repositório porque o navegador bloqueia o Worker dele vindo de CDN). O núcleo
+`@ffmpeg/core` (~30 MB) é baixado de um CDN público na primeira divisão.
 O site é publicado pelo GitHub Pages a partir da branch `main`.
 
 ## Licença

@@ -207,7 +207,9 @@
   <p>Feito com <a href="https://ffmpegwasm.netlify.app/" target="_blank" rel="noopener">ffmpeg.wasm</a> — o corte acontece no seu aparelho. Vídeos muito grandes (acima de ~2 GB) podem estourar a memória da aba; nesse caso, use um computador e baixe as partes uma por uma em vez do ZIP.</p>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+<!-- ffmpeg.js + 814.ffmpeg.js ficam no próprio repositório: o navegador
+     bloqueia o Worker do ffmpeg.wasm se ele vier de outro domínio (CDN). -->
+<script src="ffmpeg.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="app.js"></script>
