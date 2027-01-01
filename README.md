@@ -25,7 +25,7 @@ Ferramenta gratuita para dividir um vídeo em partes, direto no navegador — **
 - **Trecho**: dividir só um pedaço do vídeo (começar/terminar em mm:ss).
 - **Sobreposição entre partes**: repete alguns segundos entre uma parte e outra.
 - As configurações ficam salvas no navegador para a próxima vez.
-- Presets de tamanho prontos: 16 MB, 25 MB, 50 MB, 100 MB, 500 MB, 1 GB e 2 GB.
+- Presets de tamanho prontos: 16 MB, 25 MB, 50 MB, 90 MB (pra mandar pra uma IA com limite de 100 MB por arquivo), 100 MB, 500 MB, 1 GB e 2 GB.
 
 ## Privacidade
 
