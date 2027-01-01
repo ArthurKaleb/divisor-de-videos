@@ -444,7 +444,9 @@ if (typeof document !== "undefined") {
       // de bytes e o ffmpeg lê os pedaços emendados (protocolo concat)
       // como se fosse o arquivo inteiro — sem copiar nada pra memória.
       const pedacoBytes = tamanhoPedaco();
-      let arquivos = [arquivo];
+      const ext = (arquivo.name.split(".").pop() || "mp4").toLowerCase();
+      // nome simples e seguro dentro da pasta virtual (sem espaços/emoji)
+      let arquivos = [new File([arquivo], "entrada." + ext)];
       if (arquivo.size > pedacoBytes) {
         arquivos = [];
         for (let ini = 0, i = 0; ini < arquivo.size; ini += pedacoBytes, i++) {
@@ -453,10 +455,13 @@ if (typeof document !== "undefined") {
         }
         log(`Vídeo de ${fmtBytes(arquivo.size)}: lendo em ${arquivos.length} pedaços emendados.`);
       }
+      // O mount do ffmpeg.wasm NÃO cria a pasta: sem createDir antes,
+      // ele falha com "FS error" sempre.
+      await ffmpeg.createDir(ponto);
       await ffmpeg.mount("WORKERFS", { files: arquivos }, ponto);
       const caminho = arquivos.length > 1
         ? "concat:" + arquivos.map((a) => ponto + "/" + a.name).join("|")
-        : ponto + "/" + arquivo.name;
+        : ponto + "/" + arquivos[0].name;
       estado.montado = { arquivo, caminho, ponto };
       return caminho;
     } catch (e) {
