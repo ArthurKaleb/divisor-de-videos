@@ -415,19 +415,38 @@ if (typeof document !== "undefined") {
   async function prepararEntrada(ffmpeg, arquivo) {
     if (estado.montado && estado.montado.arquivo === arquivo) return estado.montado.caminho;
     if (estado.montado) {
-      try { await ffmpeg.unmount("/entrada"); } catch (e) { /* já desmontado */ }
+      if (estado.montado.ponto) {
+        try { await ffmpeg.unmount(estado.montado.ponto); } catch (e) { /* já desmontado */ }
+        try { await ffmpeg.deleteDir(estado.montado.ponto); } catch (e) { /* pasta já foi */ }
+      }
       estado.montado = null;
     }
+    // Ponto de montagem único a cada vez: reusar o mesmo nome faz o mount
+    // falhar com "FS error" porque a pasta virtual continua existindo.
+    const ponto = "/entrada-" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
     try {
-      await ffmpeg.mount("WORKERFS", { files: [arquivo] }, "/entrada");
-      const caminho = "/entrada/" + arquivo.name;
-      estado.montado = { arquivo, caminho };
+      await ffmpeg.mount("WORKERFS", { files: [arquivo] }, ponto);
+      const caminho = ponto + "/" + arquivo.name;
+      estado.montado = { arquivo, caminho, ponto };
       return caminho;
     } catch (e) {
       log("WORKERFS indisponível, copiando o arquivo para a memória: " + (e && e.message || e));
       const ext = (arquivo.name.split(".").pop() || "mp4").toLowerCase();
       const caminho = "entrada." + ext;
-      await ffmpeg.writeFile(caminho, await FFmpegUtil.fetchFile(arquivo));
+      let dados;
+      try {
+        dados = new Uint8Array(await arquivo.arrayBuffer());
+      } catch (e2) {
+        try {
+          dados = await FFmpegUtil.fetchFile(arquivo);
+        } catch (e3) {
+          throw new Error(
+            "não consegui ler o arquivo do aparelho. Isso acontece quando o vídeo é muito grande " +
+            "para a memória da aba ou quando o arquivo foi movido/apagado depois de selecionado. " +
+            "Selecione o vídeo de novo e, se ele tiver mais de ~2 GB, tente num computador.");
+        }
+      }
+      await ffmpeg.writeFile(caminho, dados);
       estado.montado = { arquivo, caminho, copiado: true };
       return caminho;
     }
