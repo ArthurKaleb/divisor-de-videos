@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Divisor de Vídeos — divida em partes e baixe em ZIP</title>
+<meta name="description" content="Divida um vídeo em quantas partes quiser, ou com tamanho máximo por parte (ex.: menos de 500 MB). Baixe cada parte ou tudo em ZIP. Roda 100% no seu navegador, sem upload.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✂️%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+  </div>
+  <div>
+    <h1>Divisor de Vídeos</h1>
+    <p>Divida em quantas partes quiser — ou com tamanho máximo por parte — e baixe uma por uma ou tudo em ZIP.</p>
+    <p class="privacidade">🔒 100% no seu navegador: o vídeo <strong>não é enviado</strong> para nenhum servidor.</p>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Escolher o vídeo -->
+  <section class="cartao" id="secao-arquivo">
+    <h2><span class="passo">1</span> Escolha o vídeo</h2>
+    <div id="dropzone" tabindex="0" role="button" aria-label="Escolher um vídeo">
+      <p class="dz-titulo">Arraste o vídeo aqui</p>
+      <p class="dz-sub">ou clique para escolher do aparelho</p>
+      <p class="dz-formatos">MP4, MKV, MOV, WEBM, AVI, TS…</p>
+      <input type="file" id="input-arquivo" accept="video/*,.mkv,.avi,.mov,.webm,.mp4,.m4v,.ts,.wmv,.flv" hidden>
+    </div>
+    <div id="info-arquivo" hidden>
+      <video id="preview-original" controls preload="metadata" playsinline></video>
+      <div class="info-textos">
+        <p id="nome-arquivo" class="nome-arquivo"></p>
+        <p id="detalhes-arquivo" class="detalhes"></p>
+        <button type="button" id="btn-trocar" class="btn btn-fantasma">Trocar de vídeo</button>
+      </div>
+    </div>
+    <p id="aviso-arquivo" class="aviso" hidden></p>
+  </section>
+
+  <!-- 2. Configurar a divisão -->
+  <section class="cartao" id="secao-config">
+    <h2><span class="passo">2</span> Como quer dividir?</h2>
+
+    <div class="abas" role="tablist">
+      <button type="button" class="aba ativa" data-modo="quantidade" role="tab">Por nº de partes</button>
+      <button type="button" class="aba" data-modo="tamanho" role="tab">Por tamanho máximo</button>
+      <button type="button" class="aba" data-modo="duracao" role="tab">Por duração</button>
+    </div>
+
+    <div class="painel-modo" id="painel-quantidade">
+      <label for="qtd-partes">Dividir em quantas partes?</label>
+      <div class="linha-controle">
+        <input type="range" id="qtd-partes-range" min="2" max="50" value="3">
+        <input type="number" id="qtd-partes" min="1" max="200" value="3">
+        <span class="unidade">partes</span>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="limite-ativo">
+        Garantir que nenhuma parte passe de
+        <input type="number" id="limite-mb" min="1" value="500" class="numero-inline"> MB
+        <span class="dica">(aumenta o nº de partes se precisar)</span>
+      </label>
+    </div>
+
+    <div class="painel-modo" id="painel-tamanho" hidden>
+      <label for="tamanho-mb">Cada parte com no máximo</label>
+      <div class="linha-controle">
+        <input type="number" id="tamanho-mb" min="1" value="500">
+        <span class="unidade">MB</span>
+      </div>
+      <div class="chips" id="chips-tamanho">
+        <button type="button" data-mb="16">16 MB</button>
+        <button type="button" data-mb="25">25 MB</button>
+        <button type="button" data-mb="50">50 MB</button>
+        <button type="button" data-mb="100">100 MB</button>
+        <button type="button" data-mb="500" class="ativo">500 MB</button>
+        <button type="button" data-mb="1024">1 GB</button>
+        <button type="button" data-mb="2048">2 GB</button>
+      </div>
+      <p class="dica">O número de partes é calculado sozinho. Se alguma parte passar do limite, ela é dividida de novo automaticamente.</p>
+    </div>
+
+    <div class="painel-modo" id="painel-duracao" hidden>
+      <label for="duracao-min">Cada parte com cerca de</label>
+      <div class="linha-controle">
+        <input type="number" id="duracao-min" min="0.1" step="0.5" value="10">
+        <span class="unidade">minutos</span>
+      </div>
+      <label class="check">
+        <input type="checkbox" id="limite-ativo-dur">
+        Garantir que nenhuma parte passe de
+        <input type="number" id="limite-mb-dur" min="1" value="500" class="numero-inline"> MB
+      </label>
+    </div>
+
+    <h3>Modo de corte</h3>
+    <div class="opcoes-corte">
+      <label class="opcao-corte">
+        <input type="radio" name="corte" value="rapido" checked>
+        <span class="opcao-titulo">⚡ Rápido — sem recodificar</span>
+        <span class="opcao-desc">Qualidade original, termina em segundos. O corte cai no quadro-chave mais perto do tempo pedido, então os tempos podem variar um pouquinho.</span>
+      </label>
+      <label class="opcao-corte">
+        <input type="radio" name="corte" value="preciso">
+        <span class="opcao-titulo">🎯 Preciso — recodificando</span>
+        <span class="opcao-desc">Corte no tempo exato e permite reduzir qualidade/resolução para caber no tamanho. Demora mais (usa o processador do aparelho).</span>
+      </label>
+    </div>
+
+    <div class="grade-config">
+      <label>Formato de saída
+        <select id="formato">
+          <option value="manter" selected>Manter o do vídeo</option>
+          <option value="mp4">MP4</option>
+          <option value="mkv">MKV</option>
+          <option value="webm">WEBM (recodifica, lento)</option>
+        </select>
+      </label>
+      <label>Qualidade <span class="dica">(modo preciso)</span>
+        <select id="qualidade">
+          <option value="alta">Alta (arquivo maior)</option>
+          <option value="media" selected>Média (equilibrada)</option>
+          <option value="leve">Leve (arquivo menor)</option>
+        </select>
+      </label>
+      <label>Resolução <span class="dica">(modo preciso)</span>
+        <select id="resolucao">
+          <option value="manter" selected>Manter a original</option>
+          <option value="1080">Até 1080p</option>
+          <option value="720">Até 720p</option>
+          <option value="480">Até 480p</option>
+        </select>
+      </label>
+      <label>Áudio
+        <select id="audio">
+          <option value="manter" selected>Manter o áudio</option>
+          <option value="remover">Remover o áudio</option>
+        </select>
+      </label>
+      <label class="largo">Nome base das partes
+        <input type="text" id="nome-base" placeholder="nome-do-video">
+        <span class="dica" id="exemplo-nome">Ex.: nome-do-video_parte-01.mp4</span>
+      </label>
+    </div>
+
+    <details id="avancado">
+      <summary>Configurações avançadas</summary>
+      <div class="grade-config">
+        <label>Começar em <span class="dica">(mm:ss, vazio = início)</span>
+          <input type="text" id="trecho-inicio" placeholder="00:00" inputmode="numeric">
+        </label>
+        <label>Terminar em <span class="dica">(mm:ss, vazio = fim)</span>
+          <input type="text" id="trecho-fim" placeholder="fim do vídeo" inputmode="numeric">
+        </label>
+        <label>Sobreposição entre partes <span class="dica">(segundos)</span>
+          <input type="number" id="sobreposicao" min="0" max="60" value="0">
+        </label>
+      </div>
+      <p class="dica">A sobreposição repete alguns segundos do fim de uma parte no começo da seguinte — útil para não perder o fio da meada.</p>
+    </details>
+  </section>
+
+  <!-- 3. Prévia das partes -->
+  <section class="cartao" id="secao-previa">
+    <h2><span class="passo">3</span> As partes vão ficar assim</h2>
+    <p id="resumo-plano" class="resumo">Escolha um vídeo para ver a divisão.</p>
+    <p id="aviso-plano" class="aviso" hidden></p>
+    <div id="grade-previa" class="grade-partes"></div>
+
+    <div id="area-progresso" hidden>
+      <div class="barra"><div id="barra-preenchimento"></div></div>
+      <p id="texto-progresso" class="detalhes"></p>
+    </div>
+
+    <div class="acoes">
+      <button type="button" id="btn-dividir" class="btn btn-principal" disabled>✂️ Dividir vídeo</button>
+      <button type="button" id="btn-cancelar" class="btn btn-perigo" hidden>Cancelar</button>
+    </div>
+    <p id="status" class="status" role="status"></p>
+    <details id="detalhes-log">
+      <summary>Detalhes técnicos (log)</summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+
+  <!-- 4. Resultado -->
+  <section class="cartao" id="secao-resultado" hidden>
+    <h2><span class="passo">4</span> Pronto! Baixe as partes</h2>
+    <p id="resumo-resultado" class="resumo"></p>
+    <div class="acoes">
+      <button type="button" id="btn-zip" class="btn btn-principal">📦 Baixar tudo em ZIP</button>
+    </div>
+    <p id="aviso-zip" class="aviso" hidden></p>
+    <div id="area-progresso-zip" hidden>
+      <div class="barra"><div id="barra-zip"></div></div>
+      <p id="texto-zip" class="detalhes"></p>
+    </div>
+    <div id="grade-resultado" class="grade-partes"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Feito com <a href="https://ffmpegwasm.netlify.app/" target="_blank" rel="noopener">ffmpeg.wasm</a> — o corte acontece no seu aparelho. Vídeos muito grandes (acima de ~2 GB) podem estourar a memória da aba; nesse caso, use um computador e baixe as partes uma por uma em vez do ZIP.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
